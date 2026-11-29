@@ -1,0 +1,28 @@
+{
+  "name": "@sunward/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "check": "tsc -p tsconfig.json",
+    "test": "tsx --test test/api.test.ts",
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --external:express --external:cors --external:mongodb --external:dotenv/config --outfile=dist/server.js"
+  },
+  "dependencies": {
+    "@sunward/shared": "1.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "mongodb": "^6.20.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.18.10",
+    "esbuild": "^0.25.11",
+    "tsx": "^4.20.6"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@sunward/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/workspace.ts",
+    "./assets/*": "./assets/*"
+  },
+  "scripts": { "check": "tsc -p tsconfig.json" },
+  "dependencies": { "zod": "^4.1.12" },
+  "peerDependencies": { "react": "^19.0.0" }
+}

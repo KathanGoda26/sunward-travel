@@ -1,0 +1,25 @@
+{
+  "name": "sunward-travel",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names api,web npm:dev:api npm:dev:web",
+    "dev:api": "npm run dev -w @sunward/api",
+    "dev:web": "npm run dev -w @sunward/web",
+    "dev:mobile": "npm run start -w @sunward/mobile",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "check": "npm run check --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:web": "playwright test",
+    "build": "npm run build -w @sunward/api && npm run build -w @sunward/web",
+    "build:mobile": "npm run export -w @sunward/mobile"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.1",
+    "concurrently": "^9.2.1",
+    "typescript": "~5.9.3"
+  }
+}

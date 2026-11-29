@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+.cache/
+dist/
+dist-*/
+coverage/
+playwright-report/
+test-results/
+*.log
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

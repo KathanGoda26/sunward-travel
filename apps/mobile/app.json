@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Sunward",
+    "slug": "sunward-travel",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sunward.travel"
+    },
+    "android": {
+      "package": "com.sunward.travel",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": ["expo-secure-store"]
+  }
+}
