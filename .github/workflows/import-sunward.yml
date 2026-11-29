@@ -1,0 +1,118 @@
+name: Verify and publish Sunward
+
+on:
+  push:
+    branches: [source-staging]
+    paths: [sunward-source.tar.gz]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUNWARD_TEST_MONGODB_URI: mongodb://127.0.0.1:27017
+      MONGODB_DB: sunward_browser
+      EXPO_NO_TELEMETRY: '1'
+    services:
+      mongo:
+        image: mongo:8.0
+        ports: [27017:27017]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install compatible dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/sunward"
+          tar -xzf sunward-source.tar.gz -C "$RUNNER_TEMP/sunward"
+          cd "$RUNNER_TEMP/sunward"
+          package=$(npm pack 'expo@~58.0.0' --pack-destination "$RUNNER_TEMP" --silent)
+          tar -xOf "$RUNNER_TEMP/$package" package/bundledNativeModules.json > "$RUNNER_TEMP/expo-dependencies.json"
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          const read = path => JSON.parse(readFileSync(path, 'utf8'))
+          const write = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n')
+          const versions = read(process.env.RUNNER_TEMP + '/expo-dependencies.json')
+          const mobilePath = 'apps/mobile/package.json'
+          const webPath = 'apps/web/package.json'
+          const mobile = read(mobilePath)
+          const web = read(webPath)
+          for (const name of Object.keys(mobile.dependencies)) {
+            if (versions[name]) mobile.dependencies[name] = versions[name]
+          }
+          web.dependencies.react = mobile.dependencies.react
+          web.dependencies['react-dom'] = versions['react-dom'] ?? mobile.dependencies.react
+          write(mobilePath, mobile)
+          write(webPath, web)
+          JS
+          npm install --no-audit --no-fund
+      - name: Type check and test with MongoDB
+        run: |
+          cd "$RUNNER_TEMP/sunward"
+          npm run check
+          npm test
+      - name: Build web, API, Android and iOS bundles
+        run: |
+          cd "$RUNNER_TEMP/sunward"
+          npm run build
+          npm run build:mobile
+      - name: Verify responsive layout and booking flow
+        run: |
+          cd "$RUNNER_TEMP/sunward"
+          npx playwright install --with-deps chromium
+          npm run test:web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-checks
+          path: ${{ runner.temp }}/sunward/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Package the verified source
+        run: |
+          mkdir "$RUNNER_TEMP/sunward-release"
+          tar -xzf sunward-source.tar.gz -C "$RUNNER_TEMP/sunward-release"
+          cp "$RUNNER_TEMP/sunward/package-lock.json" "$RUNNER_TEMP/sunward-release/"
+          cp "$RUNNER_TEMP/sunward/apps/mobile/package.json" "$RUNNER_TEMP/sunward-release/apps/mobile/"
+          cp "$RUNNER_TEMP/sunward/apps/web/package.json" "$RUNNER_TEMP/sunward-release/apps/web/"
+          tar -czf "$RUNNER_TEMP/verified-source.tar.gz" -C "$RUNNER_TEMP/sunward-release" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-source
+          path: ${{ runner.temp }}/verified-source.tar.gz
+          retention-days: 7
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-source
+          path: ${{ runner.temp }}
+      - name: Push the verified project to main
+        run: |
+          tar -xzf "$RUNNER_TEMP/verified-source.tar.gz"
+          git add --all
+          git diff --cached --check
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Build Sunward travel web and Expo apps'
+          git push origin HEAD:main
